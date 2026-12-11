@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>《根》劇組勞動服務進度</title>
+<meta name="description" content="《根》劇組勞動服務時數統計、倒數與紀錄">
+<meta property="og:title" content="《根》劇組勞動服務進度">
+<meta property="og:description" content="點開看目前完成幾小時、還剩幾天">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#2f3b2a">
+<style>
+  :root {
+    --bg: #f4f1ea;
+    --card: #ffffff;
+    --ink: #22261f;
+    --muted: #6d6a60;
+    --line: #e4dfd3;
+    --root: #2f3b2a;
+    --leaf: #5b7b3a;
+    --leaf-soft: #e3ebd6;
+    --warn: #b7791f;
+    --warn-soft: #fbefd9;
+    --bad: #b23b2e;
+    --bad-soft: #f8dfdb;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    -webkit-text-size-adjust: 100%;
+  }
+  header {
+    background: var(--root);
+    color: #f4f1ea;
+    padding: 28px 20px 22px;
+    padding-top: calc(28px + env(safe-area-inset-top));
+  }
+  header .kicker { font-size: 14px; opacity: .75; letter-spacing: .08em; }
+  header h1 { margin: 4px 0 0; font-size: 28px; font-weight: 800; letter-spacing: .02em; }
+  header .updated { margin-top: 8px; font-size: 13px; opacity: .7; }
+  main { max-width: 560px; margin: 0 auto; padding: 16px 14px 40px; }
+  section { margin-bottom: 22px; }
+  h2 { font-size: 17px; margin: 0 0 10px 4px; color: var(--root); }
+  .card {
+    background: var(--card);
+    border-radius: 16px;
+    padding: 16px;
+    border: 1px solid var(--line);
+    margin-bottom: 12px;
+  }
+  .goal-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .goal-label { font-size: 14px; color: var(--muted); }
+  .goal-title { font-size: 18px; font-weight: 700; margin-top: 2px; }
+  .days { text-align: right; flex-shrink: 0; }
+  .days .num { font-size: 40px; font-weight: 800; line-height: 1; color: var(--root); font-variant-numeric: tabular-nums; }
+  .days .unit { font-size: 13px; color: var(--muted); }
+  .hours { margin-top: 14px; font-size: 15px; }
+  .hours b { font-size: 24px; font-variant-numeric: tabular-nums; }
+  .bar { height: 12px; background: #ece8de; border-radius: 99px; overflow: hidden; margin-top: 8px; }
+  .bar > span { display: block; height: 100%; background: var(--leaf); border-radius: 99px; transition: width .6s ease; }
+  .pace {
+    margin-top: 12px; font-size: 14px; padding: 8px 10px; border-radius: 10px;
+    background: var(--leaf-soft); color: #33501a;
+  }
+  .pace.warn { background: var(--warn-soft); color: #7a4f10; }
+  .pace.bad { background: var(--bad-soft); color: #8a2a20; }
+  .pace.done { background: var(--leaf-soft); color: #33501a; font-weight: 700; }
+  .late-note { margin-top: 8px; font-size: 13px; color: var(--bad); }
+
+  .people { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .person {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 12px; text-align: left; font: inherit; color: inherit; cursor: pointer;
+  }
+  .person.active { border-color: var(--leaf); box-shadow: 0 0 0 2px var(--leaf) inset; }
+  .person .name { font-weight: 700; font-size: 16px; }
+  .person .h { font-size: 26px; font-weight: 800; color: var(--root); margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .person .h small { font-size: 13px; font-weight: 500; color: var(--muted); }
+  .person .meta { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+  .person .meta .l { color: var(--bad); }
+
+  .filter-row { display: flex; justify-content: space-between; align-items: center; margin: 0 4px 10px; }
+  .filter-row h2 { margin: 0; }
+  .clear { font: inherit; font-size: 14px; border: 0; background: none; color: var(--leaf); padding: 4px; cursor: pointer; }
+  .log { background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  .row { display: flex; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--line); align-items: flex-start; }
+  .row:first-child { border-top: 0; }
+  .row .date { font-size: 13px; color: var(--muted); width: 44px; flex-shrink: 0; padding-top: 2px; font-variant-numeric: tabular-nums; }
+  .row .body { flex: 1; min-width: 0; }
+  .row .who { font-weight: 700; font-size: 15px; }
+  .row .what { font-size: 14px; color: var(--muted); margin-top: 2px; word-break: break-word; }
+  .row .amt { font-weight: 800; font-size: 16px; color: var(--leaf); flex-shrink: 0; font-variant-numeric: tabular-nums; }
+  .row.late .amt { color: var(--bad); }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 6px; background: var(--bad-soft); color: var(--bad); margin-left: 6px; vertical-align: 2px; font-weight: 600; }
+  .empty { padding: 22px; text-align: center; color: var(--muted); font-size: 14px; }
+  .more { display: block; width: 100%; font: inherit; font-size: 14px; padding: 12px; border: 0; border-top: 1px solid var(--line); background: #faf8f3; color: var(--leaf); cursor: pointer; }
+  .error { background: var(--bad-soft); color: #8a2a20; padding: 12px 14px; border-radius: 12px; font-size: 14px; margin-bottom: 14px; }
+  footer { text-align: center; font-size: 12px; color: var(--muted); padding: 10px 0 30px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="kicker">劇組勞動服務</div>
+  <h1>《根》進度看板</h1>
+  <div class="updated" id="updated">讀取中…</div>
+</header>
+
+<main>
+  <div id="error"></div>
+
+  <section>
+    <h2>倒數與全組進度</h2>
+    <div id="goals"></div>
+  </section>
+
+  <section>
+    <h2>每個人的時數</h2>
+    <div class="people" id="people"></div>
+  </section>
+
+  <section>
+    <div class="filter-row">
+      <h2 id="log-title">所有紀錄</h2>
+      <button class="clear" id="clear" hidden>看全部</button>
+    </div>
+    <div class="log" id="log"></div>
+  </section>
+</main>
+<footer>資料每次打開時自動更新 · 遲到幾小時就加幾小時</footer>
+
+<script>
+// ===== 設定 =====
+const SHEET_ID = "19Xu8X8x8Y3zO-B5UNRww68YS6xD7SrDuqcpOefDDvac";
+const TOTAL_HOURS = 600;
+const MILESTONES = [
+  { title: "拍攝期前目標", date: "2027-01-15", hours: 100 },
+  { title: "全部完成", date: "2027-05-29", hours: TOTAL_HOURS, final: true },
+];
+const MEMBERS = ["林秉諺", "林允昕", "吳俊諺", "鄭裔勳", "林牧瑾", "陳立珊", "羅泯雅", "洪于喬"];
+const LOG_PAGE = 20;
+// =================
+
+const DAY = 86400000;
+let records = [];
+let selected = null;
+let shown = LOG_PAGE;
+
+function today() {
+  const d = new Date();
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+function parseYMD(s) {
+  const [y, m, d] = s.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+function daysUntil(dateStr) {
+  return Math.round((parseYMD(dateStr) - today()) / DAY);
+}
+function fmt(n) {
+  return Number.isInteger(n) ? String(n) : n.toFixed(1).replace(/\.0$/, "");
+}
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+// CSV parser that handles quoted fields
+function parseCSV(text) {
+  const rows = [];
+  let row = [], field = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"' && text[i + 1] === '"') { field += '"'; i++; }
+      else if (c === '"') q = false;
+      else field += c;
+    } else if (c === '"') q = true;
+    else if (c === ",") { row.push(field); field = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      row.push(field); rows.push(row); row = []; field = "";
+    } else field += c;
+  }
+  if (field || row.length) { row.push(field); rows.push(row); }
+  return rows;
+}
+
+// Accepts 2026/12/11, 2026-12-11, 12/11, 12月11日
+function parseDate(s) {
+  s = (s || "").trim();
+  let m = s.match(/^(\d{4})[\/\-.年](\d{1,2})[\/\-.月](\d{1,2})/);
+  if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+  m = s.match(/^(\d{1,2})[\/\-.月](\d{1,2})/);
+  if (m) {
+    // Without a year: Aug–Dec means 2026, Jan–Jul means 2027
+    const mo = +m[1];
+    return new Date(mo >= 8 ? 2026 : 2027, mo - 1, +m[2]);
+  }
+  return null;
+}
+
+function toRecords(rows) {
+  const out = [];
+  rows.slice(1).forEach((r, i) => {
+    const [dateS, name, type, hoursS, note] = r.map(x => (x || "").trim());
+    const hours = parseFloat(hoursS);
+    if (!name || !hours) return;
+    out.push({
+      date: parseDate(dateS),
+      dateS,
+      name,
+      late: /遲到/.test(type),
+      hours,
+      note: note || "",
+      order: i,
+    });
+  });
+  return out;
+}
+
+function demoRecords() {
+  const tasks = ["學校環境打掃", "搬器材", "圖書館整理", "協助活動場佈", "影音室整理"];
+  const out = [];
+  let i = 0;
+  for (let d = 1; d <= 10; d++) {
+    MEMBERS.forEach((n, k) => {
+      if ((d + k) % 3 === 0) out.push({ date: new Date(2026, 11, d), dateS: "", name: n, late: false, hours: 1 + ((d + k) % 3), note: tasks[(d + k) % tasks.length], order: i++ });
+    });
+  }
+  out.push({ date: new Date(2026, 11, 8), dateS: "", name: "吳俊諺", late: true, hours: 2, note: "表演課遲到 2 小時", order: i++ });
+  out.push({ date: new Date(2026, 11, 10), dateS: "", name: "林牧瑾", late: true, hours: 1, note: "攝影課遲到", order: i++ });
+  return out;
+}
+
+function renderGoals() {
+  const service = records.filter(r => !r.late).reduce((a, r) => a + r.hours, 0);
+  const late = records.filter(r => r.late).reduce((a, r) => a + r.hours, 0);
+
+  document.getElementById("goals").innerHTML = MILESTONES.map(m => {
+    const target = m.final ? m.hours + late : m.hours;
+    const left = Math.max(0, target - service);
+    const days = daysUntil(m.date);
+    const pct = Math.min(100, (service / target) * 100);
+    const [, mo, d] = m.date.split("-").map(Number);
+
+    let pace;
+    if (left <= 0) {
+      pace = `<div class="pace done">已達成！</div>`;
+    } else if (days < 0) {
+      pace = `<div class="pace bad">已過期限，還差 ${fmt(left)} 小時</div>`;
+    } else {
+      const perDay = left / Math.max(1, days);
+      const perPerson = perDay / MEMBERS.length;
+      const cls = perPerson > 1.5 ? "bad" : perPerson > 0.75 ? "warn" : "";
+      pace = `<div class="pace ${cls}">還差 <b>${fmt(left)}</b> 小時 · 全組每天要做 ${fmt(Math.ceil(perDay * 10) / 10)} 小時（每人約 ${fmt(Math.ceil(perPerson * 10) / 10)} 小時）</div>`;
+    }
+
+    return `
+      <div class="card">
+        <div class="goal-top">
+          <div>
+            <div class="goal-label">${mo}/${d} 前</div>
+            <div class="goal-title">${esc(m.title)}</div>
+          </div>
+          <div class="days">
+            <div class="num">${days < 0 ? 0 : days}</div>
+            <div class="unit">${days < 0 ? "已過期" : days === 0 ? "就是今天" : "天後到期"}</div>
+          </div>
+        </div>
+        <div class="hours"><b>${fmt(service)}</b> / ${fmt(target)} 小時</div>
+        <div class="bar"><span style="width:${pct}%"></span></div>
+        ${m.final && late > 0 ? `<div class="late-note">原本 ${m.hours} 小時，因遲到加了 ${fmt(late)} 小時</div>` : ""}
+        ${pace}
+      </div>`;
+  }).join("");
+}
+
+function renderPeople() {
+  const stats = {};
+  MEMBERS.forEach(n => stats[n] = { service: 0, late: 0, count: 0 });
+  records.forEach(r => {
+    if (!stats[r.name]) stats[r.name] = { service: 0, late: 0, count: 0 };
+    if (r.late) stats[r.name].late += r.hours;
+    else { stats[r.name].service += r.hours; stats[r.name].count++; }
+  });
+  const names = Object.keys(stats).sort((a, b) => stats[b].service - stats[a].service);
+  document.getElementById("people").innerHTML = names.map(n => {
+    const s = stats[n];
+    return `
+      <button class="person ${selected === n ? "active" : ""}" data-name="${esc(n)}">
+        <div class="name">${esc(n)}</div>
+        <div class="h">${fmt(s.service)}<small> 小時</small></div>
+        <div class="meta">服務 ${s.count} 次${s.late ? ` · <span class="l">遲到 +${fmt(s.late)}h</span>` : ""}</div>
+      </button>`;
+  }).join("");
+  document.querySelectorAll(".person").forEach(b => b.onclick = () => {
+    selected = selected === b.dataset.name ? null : b.dataset.name;
+    shown = LOG_PAGE;
+    renderPeople();
+    renderLog();
+    if (selected) document.getElementById("log-title").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+}
+
+function renderLog() {
+  const list = records
+    .filter(r => !selected || r.name === selected)
+    .sort((a, b) => ((b.date || 0) - (a.date || 0)) || (b.order - a.order));
+  document.getElementById("log-title").textContent = selected ? `${selected} 的紀錄` : "所有紀錄";
+  document.getElementById("clear").hidden = !selected;
+
+  if (!list.length) {
+    document.getElementById("log").innerHTML = `<div class="empty">${selected ? "還沒有紀錄" : "還沒有任何紀錄，填完試算表就會出現在這裡"}</div>`;
+    return;
+  }
+  const rows = list.slice(0, shown).map(r => {
+    const d = r.date ? `${r.date.getMonth() + 1}/${r.date.getDate()}` : esc(r.dateS);
+    return `
+      <div class="row ${r.late ? "late" : ""}">
+        <div class="date">${d}</div>
+        <div class="body">
+          <div class="who">${esc(r.name)}${r.late ? '<span class="tag">遲到</span>' : ""}</div>
+          ${r.note ? `<div class="what">${esc(r.note)}</div>` : ""}
+        </div>
+        <div class="amt">${r.late ? "+" : ""}${fmt(r.hours)}h</div>
+      </div>`;
+  }).join("");
+  const more = list.length > shown ? `<button class="more" id="more">再看 ${Math.min(LOG_PAGE, list.length - shown)} 筆（共 ${list.length} 筆）</button>` : "";
+  document.getElementById("log").innerHTML = rows + more;
+  const mb = document.getElementById("more");
+  if (mb) mb.onclick = () => { shown += LOG_PAGE; renderLog(); };
+}
+
+function render() {
+  renderGoals();
+  renderPeople();
+  renderLog();
+  const t = new Date();
+  document.getElementById("updated").textContent =
+    `今天 ${t.getMonth() + 1}/${t.getDate()} · ${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")} 更新`;
+}
+
+async function load() {
+  const err = document.getElementById("error");
+  if (new URLSearchParams(location.search).has("demo")) {
+    records = demoRecords();
+    render();
+    return;
+  }
+  try {
+    const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&gid=0&t=${Date.now()}`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(res.status);
+    const text = await res.text();
+    if (/^\s*</.test(text)) throw new Error("not csv");
+    records = toRecords(parseCSV(text));
+    err.innerHTML = "";
+  } catch (e) {
+    err.innerHTML = `<div class="error">暫時讀不到資料，請稍後重新整理。</div>`;
+  }
+  render();
+}
+
+load();
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+</script>
+</body>
+</html>
